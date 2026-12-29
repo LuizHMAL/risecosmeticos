@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, FormEvent } from "react";
 import Head from "next/head";
 import axios from "axios";
 import Header from "@/app/components/header";
+import { FilterPopup } from "@/app/components";
 import styles from "./cms.module.css";
 import type { Brand, Category, Product, PaginatedResponse } from "@/types";
 import {
@@ -347,56 +348,22 @@ export default function ProductCMS() {
             </div>
           </section>
 
-          <section className={styles.filterToolbar}>
-            <select
-              className={styles.filterSelect}
-              value={brandFilter}
-              onChange={(e) => {
-                setBrandFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filtrar por marca"
-            >
-              <option value="">Todas as marcas</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.slug}>
-                  {b.name} ({b.product_count ?? 0})
-                </option>
-              ))}
-            </select>
-
-            <select
-              className={styles.filterSelect}
-              value={categoryFilter}
-              onChange={(e) => {
-                setCategoryFilter(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filtrar por categoria"
-            >
-              <option value="">Todas as categorias</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.name} ({c.product_count ?? 0})
-                </option>
-              ))}
-            </select>
-
-            {(brandFilter || categoryFilter || search) && (
-              <button
-                type="button"
-                className={styles.refreshBtn}
-                onClick={() => {
-                  setBrandFilter("");
-                  setCategoryFilter("");
-                  setSearch("");
-                  setPage(1);
-                }}
-              >
-                Limpar filtros
-              </button>
-            )}
-          </section>
+          <FilterPopup
+            brands={brands}
+            categories={categories}
+            selectedBrand={brandFilter}
+            selectedCategory={categoryFilter}
+            searchQuery={search}
+            onApply={({ brand, category }) => {
+              setBrandFilter(brand);
+              setCategoryFilter(category);
+              setPage(1);
+            }}
+            onClearSearch={() => {
+              setSearch("");
+              setPage(1);
+            }}
+          />
 
           <section className={styles.tableCard}>
             {loading ? (

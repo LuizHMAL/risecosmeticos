@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db";
+import { demoStore, isDemoMode } from "@/lib/demoStore";
 import {
   mapProductRow,
   PRODUCT_SELECT_SQL,
@@ -24,6 +25,13 @@ export default async function handler(
   }
 
   if (req.method === "GET") {
+    if (isDemoMode()) {
+      const demoProd = demoStore.getProduct(productId);
+      if (!demoProd) {
+        return res.status(404).json({ detail: "Produto não encontrado." });
+      }
+      return res.status(200).json(demoProd);
+    }
     try {
       const result = await query<ProductRow>(
         `${PRODUCT_SELECT_SQL} WHERE p.id = $1`,
@@ -42,6 +50,45 @@ export default async function handler(
   }
 
   if (req.method === "PUT" || req.method === "PATCH") {
+    if (isDemoMode()) {
+      const current = demoStore.getProduct(productId);
+      if (!current) {
+        return res.status(404).json({ detail: "Produto não encontrado." });
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const nextName = body.name !== undefined ? String(body.name).trim() : current.name;
+      if (!nextName) {
+        return res.status(400).json({ detail: "Nome do produto é obrigatório." });
+      }
+      const nextPrice = body.price !== undefined ? Number(body.price) : current.price;
+      if (!Number.isFinite(nextPrice) || nextPrice < 0) {
+        return res.status(400).json({ detail: "Preço deve ser um número maior ou igual a zero." });
+      }
+      const nextStock = body.stock !== undefined ? Number(body.stock) : current.stock;
+      if (!Number.isInteger(nextStock) || nextStock < 0) {
+        return res.status(400).json({ detail: "Estoque deve ser um número inteiro maior ou igual a zero." });
+      }
+      const updatedDemo = demoStore.updateProduct(productId, {
+        name: nextName,
+        description: body.description !== undefined ? String(body.description).trim() : current.description,
+        price: nextPrice,
+        stock: nextStock,
+        image_url: body.image_url !== undefined ? String(body.image_url).trim() : current.image_url,
+        brand_id:
+          body.brand_id !== undefined
+            ? body.brand_id === null || body.brand_id === ""
+              ? null
+              : Number(body.brand_id)
+            : current.brand_id,
+        category_id:
+          body.category_id !== undefined
+            ? body.category_id === null || body.category_id === ""
+              ? null
+              : Number(body.category_id)
+            : current.category_id,
+      });
+      return res.status(200).json(updatedDemo);
+    }
     try {
       const existing = await query<ProductRow>(
         `${PRODUCT_SELECT_SQL} WHERE p.id = $1`,
@@ -145,6 +192,12 @@ export default async function handler(
   }
 
   if (req.method === "DELETE") {
+    if (isDemoMode()) {
+      if (!demoStore.deleteProduct(productId)) {
+        return res.status(404).json({ detail: "Produto não encontrado." });
+      }
+      return res.status(200).json({ message: "Produto removido com sucesso" });
+    }
     try {
       const deleted = await query<{ id: string }>(
         "DELETE FROM product WHERE id = $1 RETURNING id",

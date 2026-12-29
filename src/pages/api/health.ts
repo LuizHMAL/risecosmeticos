@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db";
+import { isDemoMode } from "@/lib/demoStore";
 
 export default async function handler(
   req: NextApiRequest,
@@ -8,6 +9,14 @@ export default async function handler(
   if (req.method !== "GET") {
     res.setHeader("Allow", ["GET"]);
     return res.status(405).json({ detail: "Method not allowed" });
+  }
+
+  if (isDemoMode()) {
+    return res.status(200).json({
+      message: "API rodando",
+      database: "demo",
+      timestamp: new Date().toISOString(),
+    });
   }
 
   try {

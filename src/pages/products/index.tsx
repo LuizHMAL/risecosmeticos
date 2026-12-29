@@ -1,4 +1,4 @@
-import { ProductCard } from "@/app/components";
+import { ProductCard, FilterPopup } from "@/app/components";
 import Header from "@/app/components/header";
 import Footer from "@/app/components/footer";
 import styles from "./home.module.css";
@@ -186,73 +186,19 @@ export function ProductsSection({
                     </p>
                 </div>
 
-                {/* Filtros por Marca e Categoria no catálogo */}
+                {/* Botão Filtros (Popup estilo Mercado Livre) + apenas filtros ativos fora */}
                 {standalone && onFilterChange && (
-                    <div className={styles.filtersContainer}>
-                        <div className={styles.filterGroup}>
-                            <span className={styles.filterGroupLabel}>Marcas:</span>
-                            <button
-                                type="button"
-                                className={`${styles.filterChip} ${
-                                    !brandFilter ? styles.filterChipActive : ""
-                                }`}
-                                onClick={() => onFilterChange({ brand: "" })}
-                            >
-                                Todas
-                            </button>
-                            {brands.map((b) => (
-                                <button
-                                    key={b.id}
-                                    type="button"
-                                    className={`${styles.filterChip} ${
-                                        brandFilter === b.slug ? styles.filterChipActive : ""
-                                    }`}
-                                    onClick={() => onFilterChange({ brand: b.slug })}
-                                >
-                                    {b.name}
-                                    {typeof b.product_count === "number" && (
-                                        <span className={styles.chipCount}>{b.product_count}</span>
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className={styles.filterGroup}>
-                            <span className={styles.filterGroupLabel}>Categorias:</span>
-                            <button
-                                type="button"
-                                className={`${styles.filterChip} ${
-                                    !categoryFilter ? styles.filterChipActive : ""
-                                }`}
-                                onClick={() => onFilterChange({ category: "" })}
-                            >
-                                Todas
-                            </button>
-                            {categories.map((c) => (
-                                <button
-                                    key={c.id}
-                                    type="button"
-                                    className={`${styles.filterChip} ${
-                                        categoryFilter === c.slug ? styles.filterChipActive : ""
-                                    }`}
-                                    onClick={() => onFilterChange({ category: c.slug })}
-                                >
-                                    {c.name}
-                                </button>
-                            ))}
-                            {hasFilters && (
-                                <button
-                                    type="button"
-                                    className={styles.clearFilterBtn}
-                                    onClick={() =>
-                                        onFilterChange({ search: "", brand: "", category: "" })
-                                    }
-                                >
-                                    Limpar filtros
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                    <FilterPopup
+                        brands={brands}
+                        categories={categories}
+                        selectedBrand={brandFilter}
+                        selectedCategory={categoryFilter}
+                        searchQuery={searchQuery}
+                        onApply={({ brand, category }) =>
+                            onFilterChange({ brand, category })
+                        }
+                        onClearSearch={() => onFilterChange({ search: "" })}
+                    />
                 )}
 
                 {/* Grid de Cards */}

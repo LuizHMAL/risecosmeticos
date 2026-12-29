@@ -163,9 +163,6 @@ export default function Header({ searchQuery, onSearchChange }: HeaderProps = {}
                     <Link href="/products?category=lingerie" className={styles.navLink}>
                         Lingerie
                     </Link>
-                    <Link href="/cms" className={styles.navLink}>
-                        CMS
-                    </Link>
                 </nav>
 
                 {/* Barra de Pesquisa com sugestões em tempo real */}

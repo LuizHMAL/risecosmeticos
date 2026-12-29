@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db";
+import { demoStore, isDemoMode } from "@/lib/demoStore";
 import type { Product } from "@/types";
 
 export interface ProductRow {
@@ -119,6 +120,13 @@ export default async function handler(
 
       const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
       const size = Number.isInteger(rawSize) && rawSize > 0 && rawSize <= 100 ? rawSize : 12;
+
+      if (isDemoMode()) {
+        return res.status(200).json(
+          demoStore.listProducts({ page, size, search, brand, category })
+        );
+      }
+
       const offset = (page - 1) * size;
 
       const conditions: string[] = [];
@@ -212,6 +220,19 @@ export default async function handler(
       const parsedStock = Number(stock);
       if (!Number.isInteger(parsedStock) || parsedStock < 0) {
         return res.status(400).json({ detail: "Estoque deve ser um número inteiro maior ou igual a zero." });
+      }
+
+      if (isDemoMode()) {
+        const createdDemo = demoStore.createProduct({
+          name: name.trim(),
+          description: typeof description === "string" ? description.trim() : "",
+          price: parsedPrice,
+          stock: parsedStock,
+          image_url: typeof image_url === "string" ? image_url.trim() : "",
+          brand_id: parseOptionalInt(body.brand_id),
+          category_id: parseOptionalInt(body.category_id),
+        });
+        return res.status(201).json(createdDemo);
       }
 
       const brandId = await resolveBrandId(body);

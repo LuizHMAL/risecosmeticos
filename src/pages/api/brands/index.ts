@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db";
+import { demoStore, isDemoMode } from "@/lib/demoStore";
 import type { Brand } from "@/types";
 
 function slugify(value: string): string {
@@ -17,6 +18,9 @@ export default async function handler(
   res: NextApiResponse
 ) {
   if (req.method === "GET") {
+    if (isDemoMode()) {
+      return res.status(200).json(demoStore.getBrands());
+    }
     try {
       const result = await query<{
         id: string | number;
