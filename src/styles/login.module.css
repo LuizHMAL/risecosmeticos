@@ -30,16 +30,21 @@
   text-align: center;
 }
 
-.iconBadge {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background-color: var(--primary-light);
-  color: var(--primary);
+.brandMark {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 0.75rem;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.brandLogo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
 }
 
 .header h1 {

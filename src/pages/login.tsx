@@ -2,11 +2,9 @@ import { useState, FormEvent } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import Header from "@/app/components/header";
-import Footer from "@/app/components/footer";
 import { authClient } from "@/lib/auth-client";
 import styles from "@/styles/login.module.css";
-import { GoogleLogo, ShieldCheck } from "@phosphor-icons/react";
+import { GoogleLogo } from "@phosphor-icons/react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -85,18 +83,17 @@ export default function LoginPage() {
       </Head>
 
       <div className={styles.page}>
-        <Header />
-
         <main className={styles.main}>
           <div className={styles.card}>
             <div className={styles.header}>
-              <div className={styles.iconBadge}>
-                <ShieldCheck size={28} weight="duotone" />
-              </div>
+              <Link href="/" className={styles.brandMark}>
+                <img src="/logo.svg" alt="Rise Sousa Beauty" className={styles.brandLogo} />
+                <span>Rise Sousa Beauty</span>
+              </Link>
               <h1>{mode === "login" ? "Entrar na sua conta" : "Criar conta"}</h1>
               <p>
                 Use sua conta Google para finalizar pedidos com rapidez e acompanhar
-                suas compras na Rise Sousa Beauty.
+                suas compras.
               </p>
             </div>
 
@@ -189,8 +186,6 @@ export default function LoginPage() {
             </Link>
           </div>
         </main>
-
-        <Footer />
       </div>
     </>
   );
