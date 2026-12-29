@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db";
 import { demoStore, isDemoMode } from "@/lib/demoStore";
+import { requireAdmin } from "@/lib/adminGuard";
+import { checkRateLimit } from "@/lib/rateLimit";
 import type { Product } from "@/types";
 
 export interface ProductRow {
@@ -204,6 +206,11 @@ export default async function handler(
   }
 
   if (req.method === "POST") {
+    if (!checkRateLimit(req, res, { key: "products-write", limit: 40, windowMs: 60_000 })) {
+      return;
+    }
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const { name, description = "", price, stock, image_url = "" } = body;

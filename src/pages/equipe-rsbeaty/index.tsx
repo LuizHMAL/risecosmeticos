@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, FormEvent } from "react";
+import type { GetServerSideProps } from "next";
 import Head from "next/head";
 import axios from "axios";
 import Header from "@/app/components/header";
 import { FilterPopup } from "@/app/components";
 import styles from "./cms.module.css";
-import type { Brand, Category, Product, PaginatedResponse } from "@/types";
+import type { Brand, Category, Product, PaginatedResponse, ReviewOrder } from "@/types";
 import {
   Plus,
   PencilSimple,
@@ -14,7 +15,13 @@ import {
   WarningCircle,
   CheckCircle,
   ArrowsClockwise,
+  Receipt,
+  WhatsappLogo,
+  Check,
+  Prohibit,
+  FileText,
 } from "@phosphor-icons/react";
+import { getRequestSession, isAdminProtectionEnforced } from "@/lib/adminGuard";
 
 const PAGE_SIZE = 10;
 
@@ -48,7 +55,40 @@ type ToastState = {
   message: string;
 } | null;
 
+export const getServerSideProps: GetServerSideProps = async (ctx) => {
+  if (isAdminProtectionEnforced()) {
+    const session = await getRequestSession(
+      ctx.req as Parameters<typeof getRequestSession>[0]
+    );
+    const adminEmails = (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const role = (session?.user as { role?: string } | undefined)?.role;
+    const isAdmin =
+      Boolean(session?.user) &&
+      (role === "admin" ||
+        adminEmails.includes((session?.user?.email ?? "").toLowerCase()));
+
+    if (!isAdmin) {
+      return {
+        redirect: {
+          destination: "/login?next=/equipe-rsbeaty",
+          permanent: false,
+        },
+      };
+    }
+  }
+
+  return { props: {} };
+};
+
 export default function ProductCMS() {
+  const [activeTab, setActiveTab] = useState<"products" | "orders">("products");
+  const [orders, setOrders] = useState<ReviewOrder[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [orderActionId, setOrderActionId] = useState<number | null>(null);
+
   const [products, setProducts] = useState<Product[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -94,9 +134,81 @@ export default function ProductCMS() {
     }
   }, []);
 
+  const fetchOrders = useCallback(async () => {
+    setLoadingOrders(true);
+    try {
+      const res = await axios.get<ReviewOrder[]>("/api/orders/review");
+      setOrders(res.data);
+    } catch (err) {
+      console.error("Erro ao carregar pedidos:", err);
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchMetadata();
-  }, [fetchMetadata]);
+    fetchOrders();
+  }, [fetchMetadata, fetchOrders]);
+
+  async function handleApproveOrder(order: ReviewOrder) {
+    setOrderActionId(order.id);
+    try {
+      await axios.post(`/api/orders/${order.id}/approve`);
+      showToast(
+        "success",
+        `Pedido #${order.order_code} aprovado e estoque atualizado!`
+      );
+      await Promise.all([
+        fetchOrders(),
+        fetchProducts(page, search, brandFilter, categoryFilter),
+      ]);
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.detail
+          ? String(err.response.data.detail)
+          : "Erro ao aprovar pedido.";
+      showToast("error", msg);
+    } finally {
+      setOrderActionId(null);
+    }
+  }
+
+  async function handleCancelOrder(order: ReviewOrder) {
+    setOrderActionId(order.id);
+    try {
+      await axios.post(`/api/orders/${order.id}/cancel`);
+      showToast("success", `Pedido #${order.order_code} cancelado.`);
+      await fetchOrders();
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.detail
+          ? String(err.response.data.detail)
+          : "Erro ao cancelar pedido.";
+      showToast("error", msg);
+    } finally {
+      setOrderActionId(null);
+    }
+  }
+
+  async function handleIssueInvoice(order: ReviewOrder) {
+    setOrderActionId(order.id);
+    try {
+      const res = await axios.post<{ message: string }>(
+        `/api/orders/${order.id}/invoice`
+      );
+      showToast("success", res.data.message);
+      await fetchOrders();
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.detail
+          ? String(err.response.data.detail)
+          : "Erro ao gerar Nota Fiscal.";
+      showToast("error", msg);
+    } finally {
+      setOrderActionId(null);
+    }
+  }
 
   const fetchProducts = useCallback(
     async (currentPage: number, query: string, brand: string, category: string) => {
@@ -246,11 +358,12 @@ export default function ProductCMS() {
   const totalStockUnits = products.reduce((acc, p) => acc + p.stock, 0);
   const outOfStockCount = products.filter((p) => p.stock === 0).length;
   const inventoryValue = products.reduce((acc, p) => acc + p.price * p.stock, 0);
+  const pendingOrdersCount = orders.filter((o) => o.status === "PENDING_REVIEW").length;
 
   return (
     <>
       <Head>
-        <title>CMS de Produtos | Rise Sousa Beauty</title>
+        <title>Painel da Equipe | Rise Sousa Beauty</title>
       </Head>
 
       <div className={styles.page}>
@@ -265,9 +378,9 @@ export default function ProductCMS() {
         <main className={styles.container}>
           <div className={styles.headerRow}>
             <div>
-              <h1 className={styles.title}>CMS de Produtos</h1>
+              <h1 className={styles.title}>Painel Equipe Rise Sousa Beauty</h1>
               <p className={styles.subtitle}>
-                Gerencie produtos, marcas, categorias e estoque da Rise Sousa Beauty.
+                Gerencie produtos, faça vistoria de pedidos do WhatsApp e emita notas fiscais.
               </p>
             </div>
 
@@ -275,22 +388,57 @@ export default function ProductCMS() {
               <button
                 type="button"
                 className={styles.refreshBtn}
-                onClick={() => fetchProducts(page, search, brandFilter, categoryFilter)}
-                title="Atualizar lista"
+                onClick={() => {
+                  fetchProducts(page, search, brandFilter, categoryFilter);
+                  fetchOrders();
+                }}
+                title="Atualizar dados"
               >
                 <ArrowsClockwise size={18} />
                 Atualizar
               </button>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={openCreateModal}
-                data-testid="cms-new-product-btn"
-              >
-                <Plus size={18} weight="bold" />
-                Novo Produto
-              </button>
+              {activeTab === "products" && (
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={openCreateModal}
+                  data-testid="cms-new-product-btn"
+                >
+                  <Plus size={18} weight="bold" />
+                  Novo Produto
+                </button>
+              )}
             </div>
+          </div>
+
+          <div className={styles.tabsRow}>
+            <button
+              type="button"
+              className={`${styles.tabBtn} ${
+                activeTab === "products" ? styles.tabBtnActive : ""
+              }`}
+              onClick={() => setActiveTab("products")}
+            >
+              <Package size={18} weight="bold" />
+              Produtos ({total})
+            </button>
+            <button
+              type="button"
+              className={`${styles.tabBtn} ${
+                activeTab === "orders" ? styles.tabBtnActive : ""
+              }`}
+              onClick={() => {
+                setActiveTab("orders");
+                fetchOrders();
+              }}
+              data-testid="cms-orders-tab"
+            >
+              <Receipt size={18} weight="bold" />
+              Pedidos &amp; Vistoria ({orders.length})
+              {pendingOrdersCount > 0 && (
+                <span className={styles.pendingPill}>{pendingOrdersCount}</span>
+              )}
+            </button>
           </div>
 
           {toast && (
@@ -317,6 +465,151 @@ export default function ProductCMS() {
             </div>
           )}
 
+          {activeTab === "orders" ? (
+            <section className={styles.ordersSection}>
+              {loadingOrders ? (
+                <div className={styles.emptyState}>Carregando pedidos...</div>
+              ) : orders.length === 0 ? (
+                <div className={styles.emptyState}>
+                  <Receipt size={44} className={styles.emptyIcon} />
+                  <p>Nenhum pedido recebido pelo carrinho ainda.</p>
+                </div>
+              ) : (
+                <div className={styles.ordersList}>
+                  {orders.map((order) => {
+                    const cleanPhone = order.customer_phone.replace(/\D/g, "");
+                    const waLink = `https://wa.me/${
+                      cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`
+                    }`;
+                    const busy = orderActionId === order.id;
+
+                    return (
+                      <article key={order.id} className={styles.orderCard}>
+                        <div className={styles.orderTop}>
+                          <div>
+                            <div className={styles.orderCodeRow}>
+                              <strong>#{order.order_code}</strong>
+                              <span
+                                className={`${styles.orderStatus} ${
+                                  order.status === "PENDING_REVIEW"
+                                    ? styles.statusPending
+                                    : order.status === "APPROVED"
+                                      ? styles.statusApproved
+                                      : order.status === "INVOICED"
+                                        ? styles.statusInvoiced
+                                        : styles.statusCanceled
+                                }`}
+                              >
+                                {order.status === "PENDING_REVIEW"
+                                  ? "Aguardando Vistoria"
+                                  : order.status === "APPROVED"
+                                    ? "Aprovado"
+                                    : order.status === "INVOICED"
+                                      ? "NF Emitida"
+                                      : "Cancelado"}
+                              </span>
+                            </div>
+                            <div className={styles.orderMeta}>
+                              <span>
+                                <strong>Cliente:</strong> {order.customer_name}
+                              </span>
+                              <span>
+                                <strong>WhatsApp:</strong> {order.customer_phone}
+                              </span>
+                              <span>
+                                <strong>Entrega:</strong> {order.delivery_address}
+                              </span>
+                            </div>
+                            {order.notes && (
+                              <div className={styles.orderNotes}>
+                                Obs: {order.notes}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className={styles.orderTotalBlock}>
+                            <span>Total validado</span>
+                            <strong>{currencyFormatter.format(order.total_amount)}</strong>
+                          </div>
+                        </div>
+
+                        <ul className={styles.orderItems}>
+                          {order.items.map((it, idx) => (
+                            <li key={idx}>
+                              <span>
+                                {it.quantity}x {it.product_name}{" "}
+                                <small>(NCM {it.product_ncm})</small>
+                              </span>
+                              <strong>{currencyFormatter.format(it.subtotal)}</strong>
+                            </li>
+                          ))}
+                        </ul>
+
+                        {order.invoice && (
+                          <div className={styles.invoiceBanner}>
+                            <FileText size={18} weight="bold" />
+                            <span>
+                              {order.invoice.invoice_number} ({order.invoice.provider} •{" "}
+                              {order.invoice.status}) — Chave:{" "}
+                              <code>{order.invoice.access_key}</code>
+                            </span>
+                          </div>
+                        )}
+
+                        <div className={styles.orderActions}>
+                          <a
+                            href={waLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.waContactBtn}
+                          >
+                            <WhatsappLogo size={16} weight="fill" />
+                            Conversar no WhatsApp
+                          </a>
+
+                          {order.status === "PENDING_REVIEW" && (
+                            <>
+                              <button
+                                type="button"
+                                className={styles.approveBtn}
+                                disabled={busy}
+                                onClick={() => handleApproveOrder(order)}
+                              >
+                                <Check size={16} weight="bold" />
+                                {busy ? "Processando..." : "Aprovar & Baixar Estoque"}
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.deleteBtn}
+                                disabled={busy}
+                                onClick={() => handleCancelOrder(order)}
+                              >
+                                <Prohibit size={16} weight="bold" />
+                                Cancelar
+                              </button>
+                            </>
+                          )}
+
+                          {order.status === "APPROVED" && (
+                            <button
+                              type="button"
+                              className={styles.primaryBtn}
+                              disabled={busy}
+                              onClick={() => handleIssueInvoice(order)}
+                            >
+                              <FileText size={16} weight="bold" />
+                              {busy ? "Emitindo..." : "Emitir Nota Fiscal (SEFAZ-MG)"}
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ) : (
+          <>
           <section className={styles.statsGrid}>
             <div className={styles.statCard}>
               <span className={styles.statLabel}>Total de Produtos</span>
@@ -502,6 +795,8 @@ export default function ProductCMS() {
               </div>
             )}
           </section>
+          </>
+          )}
         </main>
 
         {modalOpen && (

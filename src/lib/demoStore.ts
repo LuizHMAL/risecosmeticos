@@ -1,4 +1,4 @@
-import type { Brand, Category, Product } from "@/types";
+import type { Brand, Category, Product, ReviewOrder } from "@/types";
 
 export function isDemoMode(): boolean {
   if (process.env.DEMO_MODE === "true") return true;
@@ -29,6 +29,7 @@ interface RawDemoProduct {
   price: number;
   stock: number;
   image_url: string;
+  ncm?: string;
   brand_id: number | null;
   category_id: number | null;
 }
@@ -223,6 +224,9 @@ declare global {
         categories: Category[];
         products: RawDemoProduct[];
         nextProductId: number;
+        reviewOrders: ReviewOrder[];
+        nextOrderId: number;
+        nextInvoiceId: number;
       }
     | undefined;
 }
@@ -234,6 +238,9 @@ function getState() {
       categories: INITIAL_CATEGORIES.map((c) => ({ ...c })),
       products: INITIAL_PRODUCTS.map((p) => ({ ...p })),
       nextProductId: INITIAL_PRODUCTS.length + 1,
+      reviewOrders: [],
+      nextOrderId: 1,
+      nextInvoiceId: 1,
     };
   }
   return globalThis.__riseDemoState;
@@ -250,6 +257,7 @@ function hydrateProduct(raw: RawDemoProduct): Product {
     price: raw.price,
     stock: raw.stock,
     image_url: raw.image_url,
+    ncm: raw.ncm ?? "33049990",
     brand_id: brand ? brand.id : null,
     brand_name: brand ? brand.name : null,
     brand_slug: brand ? brand.slug : null,
@@ -348,5 +356,134 @@ export const demoStore = {
     if (idx === -1) return false;
     state.products.splice(idx, 1);
     return true;
+  },
+
+  createReviewOrder(input: {
+    customer_name: string;
+    customer_email?: string;
+    customer_phone: string;
+    delivery_address: string;
+    notes?: string;
+    items: { product_id: number; quantity: number }[];
+  }): ReviewOrder | { error: string } {
+    const state = getState();
+    const resolvedItems: ReviewOrder["items"] = [];
+    let total = 0;
+
+    for (const reqItem of input.items) {
+      const prod = state.products.find((p) => p.id === reqItem.product_id);
+      if (!prod) {
+        return { error: `Produto #${reqItem.product_id} não encontrado.` };
+      }
+      if (prod.stock < reqItem.quantity) {
+        return {
+          error: `Estoque insuficiente para "${prod.name}" (disponível: ${prod.stock}).`,
+        };
+      }
+      const subtotal = Number((prod.price * reqItem.quantity).toFixed(2));
+      total = Number((total + subtotal).toFixed(2));
+      resolvedItems.push({
+        product_id: prod.id,
+        product_name: prod.name,
+        product_ncm: prod.ncm ?? "33049990",
+        unit_price: prod.price,
+        quantity: reqItem.quantity,
+        subtotal,
+      });
+    }
+
+    const id = state.nextOrderId++;
+    const year = new Date().getFullYear();
+    const order: ReviewOrder = {
+      id,
+      order_code: `RSB-${year}-${String(id).padStart(4, "0")}`,
+      customer_name: input.customer_name,
+      customer_email: input.customer_email ?? "",
+      customer_phone: input.customer_phone,
+      delivery_address: input.delivery_address,
+      notes: input.notes ?? "",
+      status: "PENDING_REVIEW",
+      total_amount: total,
+      approved_by: null,
+      approved_at: null,
+      created_at: new Date().toISOString(),
+      items: resolvedItems,
+      invoice: null,
+    };
+
+    state.reviewOrders.unshift(order);
+    return order;
+  },
+
+  listReviewOrders(): ReviewOrder[] {
+    return getState().reviewOrders;
+  },
+
+  approveReviewOrder(
+    orderId: number,
+    adminEmail: string
+  ): { message: string; status: string; approved_by: string } | { error: string; status: number } {
+    const state = getState();
+    const order = state.reviewOrders.find((o) => o.id === orderId);
+    if (!order) return { error: "Pedido não encontrado.", status: 404 };
+    if (order.status !== "PENDING_REVIEW") {
+      return { error: "Apenas pedidos em vistoria podem ser aprovados.", status: 400 };
+    }
+    for (const item of order.items) {
+      const prod = state.products.find((p) => p.id === item.product_id);
+      if (prod && prod.stock < item.quantity) {
+        return { error: `Estoque insuficiente para "${prod.name}".`, status: 400 };
+      }
+    }
+    for (const item of order.items) {
+      const prod = state.products.find((p) => p.id === item.product_id);
+      if (prod) prod.stock -= item.quantity;
+    }
+    order.status = "APPROVED";
+    order.approved_by = adminEmail;
+    order.approved_at = new Date().toISOString();
+    return {
+      message: "Pedido aprovado e estoque atualizado com sucesso!",
+      status: "APPROVED",
+      approved_by: adminEmail,
+    };
+  },
+
+  cancelReviewOrder(
+    orderId: number
+  ): { message: string; status: string } | { error: string; status: number } {
+    const order = getState().reviewOrders.find((o) => o.id === orderId);
+    if (!order) return { error: "Pedido não encontrado.", status: 404 };
+    order.status = "CANCELED";
+    return { message: "Pedido cancelado com sucesso.", status: "CANCELED" };
+  },
+
+  issueInvoice(orderId: number, provider: string) {
+    const state = getState();
+    const order = state.reviewOrders.find((o) => o.id === orderId);
+    if (!order) return { error: "Pedido não encontrado.", status: 404 as const };
+    if (order.status !== "APPROVED") {
+      return {
+        error: "Aprove o pedido na vistoria antes de emitir a Nota Fiscal.",
+        status: 400 as const,
+      };
+    }
+    const inv = {
+      id: state.nextInvoiceId++,
+      order_id: orderId,
+      provider,
+      status: "SANDBOX_PREVIEW",
+      invoice_number: `NF-${String(orderId).padStart(6, "0")}`,
+      access_key: `3126120000000000010065001${String(orderId).padStart(9, "0")}1000000017`,
+      danfe_url: null,
+      xml_url: null,
+      created_at: new Date().toISOString(),
+    };
+    order.invoice = inv;
+    order.status = "INVOICED";
+    return {
+      message: "Prévia fiscal SEFAZ-MG gerada (modo sandbox).",
+      invoice: inv,
+    };
   },
 };

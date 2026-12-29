@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { query } from "@/lib/db";
 import { demoStore, isDemoMode } from "@/lib/demoStore";
+import { requireAdmin } from "@/lib/adminGuard";
+import { checkRateLimit } from "@/lib/rateLimit";
 import {
   mapProductRow,
   PRODUCT_SELECT_SQL,
@@ -50,6 +52,11 @@ export default async function handler(
   }
 
   if (req.method === "PUT" || req.method === "PATCH") {
+    if (!checkRateLimit(req, res, { key: "products-write", limit: 40, windowMs: 60_000 })) {
+      return;
+    }
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
     if (isDemoMode()) {
       const current = demoStore.getProduct(productId);
       if (!current) {
@@ -192,6 +199,11 @@ export default async function handler(
   }
 
   if (req.method === "DELETE") {
+    if (!checkRateLimit(req, res, { key: "products-write", limit: 40, windowMs: 60_000 })) {
+      return;
+    }
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
     if (isDemoMode()) {
       if (!demoStore.deleteProduct(productId)) {
         return res.status(404).json({ detail: "Produto não encontrado." });

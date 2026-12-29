@@ -184,3 +184,67 @@ test("Brands and Categories endpoints and product filtering", async () => {
     )
   );
 });
+
+test("WhatsApp Checkout -> Admin Review -> Approve (stock decrement) -> Invoice SEFAZ-MG", async () => {
+  // Create temporary product with stock 5
+  const prod = await req("/api/products", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Produto Checkout Teste",
+      price: 60.0,
+      stock: 5,
+    }),
+  });
+  assert.equal(prod.status, 201);
+  const productId = prod.json.id;
+
+  // 1. Checkout creates PENDING_REVIEW order and WhatsApp URL
+  const checkout = await req("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify({
+      customer_name: "Maria Silva",
+      customer_email: "maria@mg.com",
+      customer_phone: "31999998888",
+      delivery_address: "Rua Bahia, 100 - Belo Horizonte/MG",
+      notes: "Entregar à tarde",
+      items: [{ product_id: productId, quantity: 2 }],
+    }),
+  });
+  assert.equal(checkout.status, 201);
+  assert.equal(checkout.json.order.status, "PENDING_REVIEW");
+  assert.equal(checkout.json.order.total_amount, 120);
+  assert.ok(checkout.json.order.order_code.startsWith("RSB-"));
+  assert.ok(checkout.json.whatsapp_url.startsWith("https://wa.me/"));
+
+  const orderId = checkout.json.order.id;
+
+  // 2. List in admin review queue
+  const reviewList = await req("/api/orders/review");
+  assert.equal(reviewList.status, 200);
+  assert.ok(reviewList.json.some((o) => o.id === orderId));
+
+  // 3. Approve order -> stock drops from 5 to 3
+  const approved = await req(`/api/orders/${orderId}/approve`, { method: "POST" });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.json.status, "APPROVED");
+
+  const prodAfter = await req(`/api/products/${productId}`);
+  assert.equal(prodAfter.status, 200);
+  assert.equal(prodAfter.json.stock, 3);
+
+  // 4. Emit SEFAZ-MG invoice preview
+  const invoice = await req(`/api/orders/${orderId}/invoice`, { method: "POST" });
+  assert.equal(invoice.status, 201);
+  assert.ok(invoice.json.invoice.invoice_number.startsWith("NF-"));
+  assert.ok(invoice.json.invoice.access_key.startsWith("31"));
+
+  // Cleanup
+  await req(`/api/orders/${orderId}`, { method: "DELETE" });
+  await req(`/api/products/${productId}`, { method: "DELETE" });
+});
+
+test("Better Auth health endpoint responds OK", async () => {
+  const res = await req("/api/auth/ok");
+  assert.equal(res.status, 200);
+  assert.ok(res.json?.ok === true || res.json?.status === "ok");
+});

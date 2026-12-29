@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import styles from "./productCard.module.css";
 import { Heart, ShoppingBag } from "@phosphor-icons/react";
+import { useCart } from "@/context/CartContext";
 
 export type ProductCardProps = {
     id?: number;
@@ -33,6 +34,7 @@ export function ProductCard({
     onFavorite,
 }: ProductCardProps) {
     const router = useRouter();
+    const { addItem } = useCart();
     const [isFavorite, setIsFavorite] = useState(false);
 
     const handleCardClick = () => {
@@ -52,7 +54,16 @@ export function ProductCard({
         if (onAddToCart) {
             onAddToCart(id);
         } else if (id) {
-            router.push(`/products/${id}`);
+            addItem(
+                {
+                    product_id: id,
+                    name,
+                    price,
+                    image,
+                    brandName,
+                },
+                1
+            );
         }
     };
 

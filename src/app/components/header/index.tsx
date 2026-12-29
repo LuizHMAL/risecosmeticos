@@ -2,9 +2,11 @@ import { useState, useEffect, useRef, FormEvent, KeyboardEvent } from "react";
 import { useRouter } from "next/router";
 import axios from "axios";
 import styles from "./header.module.css";
-import { MagnifyingGlass, Heart, User, ShoppingBag } from "@phosphor-icons/react";
+import { MagnifyingGlass, Heart, User, ShoppingBag, SignOut } from "@phosphor-icons/react";
 import Link from "next/link";
 import type { Product, PaginatedResponse } from "@/types";
+import { useCart } from "@/context/CartContext";
+import { authClient } from "@/lib/auth-client";
 
 type HeaderProps = {
     searchQuery?: string;
@@ -18,6 +20,8 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
 
 export default function Header({ searchQuery, onSearchChange }: HeaderProps = {}) {
     const router = useRouter();
+    const { totalItems, openDrawer } = useCart();
+    const { data: session } = authClient.useSession();
     const [localSearch, setLocalSearch] = useState("");
     const [suggestions, setSuggestions] = useState<Product[]>([]);
     const [totalMatches, setTotalMatches] = useState(0);
@@ -266,12 +270,35 @@ export default function Header({ searchQuery, onSearchChange }: HeaderProps = {}
                     <button className={styles.actionBtn} aria-label="Favoritos" type="button">
                         <Heart size={20} weight="regular" />
                     </button>
-                    <button className={styles.actionBtn} aria-label="Minha Conta" type="button">
-                        <User size={20} weight="regular" />
-                    </button>
-                    <button className={styles.actionBtn} aria-label="Carrinho de Compras" type="button">
+                    {session?.user ? (
+                        <button
+                            className={styles.actionBtn}
+                            aria-label={`Sair (${session.user.name})`}
+                            title={`Conectado como ${session.user.name} — clique para sair`}
+                            type="button"
+                            onClick={() => authClient.signOut()}
+                        >
+                            <SignOut size={20} weight="regular" />
+                        </button>
+                    ) : (
+                        <Link
+                            href="/login"
+                            className={styles.actionBtn}
+                            aria-label="Entrar na Minha Conta"
+                            title="Entrar com Google"
+                        >
+                            <User size={20} weight="regular" />
+                        </Link>
+                    )}
+                    <button
+                        className={styles.actionBtn}
+                        aria-label="Carrinho de Compras"
+                        type="button"
+                        onClick={openDrawer}
+                        data-testid="header-cart-btn"
+                    >
                         <ShoppingBag size={20} weight="regular" />
-                        <span className={styles.badge}>2</span>
+                        {totalItems > 0 && <span className={styles.badge}>{totalItems}</span>}
                     </button>
                     <div className={styles.discountBadge}>
                         <span>80%</span>

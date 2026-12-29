@@ -594,3 +594,211 @@
 .dangerBtn:hover:not(:disabled) {
   background: #b91c1c;
 }
+
+/* Tabs & Orders Review */
+.tabsRow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.4rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.1rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabBtnActive {
+  background-color: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.pendingPill {
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 0.72rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+
+.ordersSection {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ordersList {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.orderCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.orderTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.orderCodeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.45rem;
+  font-size: 1.05rem;
+}
+
+.orderStatus {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.statusPending {
+  background-color: var(--warning-soft);
+  color: var(--warning);
+}
+
+.statusApproved {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
+
+.statusInvoiced {
+  background-color: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.statusCanceled {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+.orderMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.orderNotes {
+  margin-top: 0.4rem;
+  font-size: 0.84rem;
+  color: var(--text);
+  background: #faf9fe;
+  padding: 0.45rem 0.7rem;
+  border-radius: 7px;
+}
+
+.orderTotalBlock {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+}
+
+.orderTotalBlock span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.orderTotalBlock strong {
+  font-size: 1.35rem;
+  color: var(--brand-dark);
+}
+
+.orderItems {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.orderItems li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+}
+
+.orderItems small {
+  color: var(--text-muted);
+}
+
+.invoiceBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 9px;
+  background-color: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-x: auto;
+}
+
+.orderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.waContactBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  background-color: #dcfce7;
+  color: #15803d;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.approveBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 8px;
+  border: none;
+  background-color: #16a34a;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.approveBtn:hover:not(:disabled) {
+  background-color: #15803d;
+}

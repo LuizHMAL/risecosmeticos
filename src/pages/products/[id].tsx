@@ -6,6 +6,7 @@ import axios from "axios";
 import Header from "@/app/components/header";
 import Footer from "@/app/components/footer";
 import { ProductCard } from "@/app/components";
+import { useCart } from "@/context/CartContext";
 import styles from "./detail.module.css";
 import type { Product, PaginatedResponse } from "@/types";
 import { ArrowLeft, ShoppingBag, CheckCircle, Package } from "@phosphor-icons/react";
@@ -17,6 +18,7 @@ const currencyFormatter = new Intl.NumberFormat("pt-BR", {
 
 export default function ProductDetailPage() {
     const router = useRouter();
+    const { addItem } = useCart();
     const { id } = router.query;
 
     const [product, setProduct] = useState<Product | null>(null);
@@ -76,6 +78,19 @@ export default function ProductDetailPage() {
     }, [router.isReady, id]);
 
     function handleAddToCart() {
+        if (!product) return;
+        addItem(
+            {
+                product_id: product.id,
+                name: product.name,
+                price: product.price,
+                image:
+                    product.image_url ||
+                    "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=600&auto=format&fit=crop&q=80",
+                brandName: product.brand_name,
+            },
+            quantity
+        );
         setAddedFeedback(true);
         setTimeout(() => setAddedFeedback(false), 2500);
     }
